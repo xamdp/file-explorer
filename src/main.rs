@@ -1,8 +1,19 @@
-use std::{env, process::ExitCode};
+use std::env;
+use std::process::ExitCode;
 
 fn main() -> std::process::ExitCode {
     let arguments = env::args_os();
-    let argument = arguments.skip(1).next();
+    let mut operands = arguments.skip(1);
+    let argument = operands.next();
+
+    match operands.next() {
+        // the second or extra argument
+        Some(_) => {
+            eprintln!("Usage: file-explorer [directory]");
+            return ExitCode::FAILURE;
+        }
+        None => {} // this confuses me, so if do nothing, continue on next existing match below
+    }
 
     match argument {
         None => {
