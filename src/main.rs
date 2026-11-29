@@ -1,4 +1,5 @@
 use std::env;
+use std::fs::{canonicalize, metadata};
 use std::process::ExitCode;
 
 fn main() -> std::process::ExitCode {
@@ -34,8 +35,34 @@ fn main() -> std::process::ExitCode {
                 eprintln!("Empty string is supplied");
                 ExitCode::FAILURE
             } else {
-                println!("{:?}", arg);
-                ExitCode::SUCCESS
+                let meta = metadata(&arg);
+                match meta {
+                    // as for found entry, it metadata is available, it checks if its a dir, if not
+                    // it prints usage
+                    Ok(entry) => {
+                        if entry.is_dir() {
+                            match canonicalize(&arg) {
+                                Ok(dir) => {
+                                    // {:?} is debug formatting, while .display() to safely print paths w/o ""
+                                    println!("{}", dir.display());
+                                    ExitCode::SUCCESS
+                                }
+                                Err(e) => {
+                                    eprintln!("{e}");
+                                    ExitCode::FAILURE
+                                }
+                            }
+                        } else {
+                            eprintln!("{} is not a directory.", arg.display());
+                            ExitCode::FAILURE
+                        }
+                    }
+                    // so basically, if I pass a broken or not existing dir, this runs
+                    Err(e) => {
+                        eprintln!("Cannot start in {}: {e}", arg.display());
+                        ExitCode::FAILURE
+                    }
+                }
             }
         }
     }
