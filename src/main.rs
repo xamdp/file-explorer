@@ -43,9 +43,16 @@ fn main() -> std::process::ExitCode {
                         if entry.is_dir() {
                             match canonicalize(&arg) {
                                 Ok(dir) => {
-                                    // {:?} is debug formatting, while .display() to safely print paths w/o ""
-                                    println!("{}", dir.display());
-                                    ExitCode::SUCCESS
+                                    // {:?} is debug formatting, while .display() print paths w/o ""
+                                    if let Some(dir_str) = dir.to_str()
+                                        && !dir_str.chars().any(char::is_control)
+                                    {
+                                        println!("{}", dir.display());
+                                        ExitCode::SUCCESS
+                                    } else {
+                                        println!("{:?}", dir);
+                                        ExitCode::SUCCESS
+                                    }
                                 }
                                 Err(e) => {
                                     eprintln!("{e}");
@@ -59,7 +66,7 @@ fn main() -> std::process::ExitCode {
                     }
                     // so basically, if I pass a broken or not existing dir, this runs
                     Err(e) => {
-                        eprintln!("Cannot start in {}: {e}", arg.display());
+                        eprintln!("Cannot start in {:?}: {e}", arg);
                         ExitCode::FAILURE
                     }
                 }
