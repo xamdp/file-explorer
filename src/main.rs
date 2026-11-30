@@ -1,6 +1,19 @@
 use std::env;
 use std::fs::{canonicalize, metadata};
+use std::path::Path;
 use std::process::ExitCode;
+
+fn format_path(path: &Path) -> String {
+    // let path = Path::new(&path); // i need to fix what does this really accept, I can't pass the arg
+    // in line 69
+    if let Some(path_str) = path.to_str()
+        && !path_str.chars().any(char::is_control)
+    {
+        format!("{}", path.display())
+    } else {
+        format!("{:?}", path)
+    }
+}
 
 fn main() -> std::process::ExitCode {
     let arguments = env::args_os();
@@ -21,7 +34,7 @@ fn main() -> std::process::ExitCode {
             let path = env::current_dir();
             match path {
                 Ok(dir) => {
-                    println!("{}", dir.display());
+                    println!("{}", format_path(&dir));
                     ExitCode::SUCCESS
                 }
                 Err(e) => {
@@ -44,15 +57,8 @@ fn main() -> std::process::ExitCode {
                             match canonicalize(&arg) {
                                 Ok(dir) => {
                                     // {:?} is debug formatting, while .display() print paths w/o ""
-                                    if let Some(dir_str) = dir.to_str()
-                                        && !dir_str.chars().any(char::is_control)
-                                    {
-                                        println!("{}", dir.display());
-                                        ExitCode::SUCCESS
-                                    } else {
-                                        println!("{:?}", dir);
-                                        ExitCode::SUCCESS
-                                    }
+                                    println!("{}", format_path(&dir));
+                                    ExitCode::SUCCESS
                                 }
                                 Err(e) => {
                                     eprintln!("{e}");
@@ -60,13 +66,13 @@ fn main() -> std::process::ExitCode {
                                 }
                             }
                         } else {
-                            eprintln!("{} is not a directory.", arg.display());
+                            eprintln!("{} is not a directory.", format_path(Path::new(&arg)));
                             ExitCode::FAILURE
                         }
                     }
                     // so basically, if I pass a broken or not existing dir, this runs
                     Err(e) => {
-                        eprintln!("Cannot start in {:?}: {e}", arg);
+                        eprintln!("Cannot start in {}: {e}", format_path(Path::new(&arg)));
                         ExitCode::FAILURE
                     }
                 }
