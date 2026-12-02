@@ -19,16 +19,20 @@ fn missing_starting_path_reports_failure() -> std::io::Result<()> {
             Err(e) => return Err(e),
         }
     };
+    let missing = "missing file";
     let output = Command::new(env!("CARGO_BIN_EXE_file-explorer"))
         .current_dir(&fixture) // sets the current dir, which is /tmp/file-explorer-test-0
-        .arg("missing file")
+        .arg(missing)
         .output()?;
 
     fs::remove_dir(&fixture)?;
 
+    let stderr = String::from_utf8_lossy(&output.stderr);
     dbg!(format!("{}", String::from_utf8_lossy(&output.stderr)));
+    dbg!(format!("{}", String::from_utf8_lossy(&output.stdout)));
     assert!(!output.status.success()); // assert that it is not successful, if not then Ok
-    // need to add a checks for stdout is empty and stderr mentions missing file
+    assert!(output.stdout.is_empty()); // stdout should be empty
+    assert!(stderr.contains(missing), "unexpeced stderr: {stderr}");
     Ok(())
 }
 
@@ -54,8 +58,15 @@ fn missing_non_utf8_starting_directory() -> std::io::Result<()> {
 
     fs::remove_dir(&fixture)?;
 
-    dbg!(format!("{}", String::from_utf8_lossy(&output.stderr)));
+    let stderr = String::from_utf8_lossy(&output.stderr);
+    // dbg!(format!("{}", String::from_utf8_lossy(&output.stderr)));
+    dbg!(format!("{}", String::from_utf8_lossy(&output.stdout)));
     assert!(!output.status.success()); // checks that the file-explorer should fail
+    assert!(output.stdout.is_empty());
+    assert!(
+        stderr.contains(r"dir_\xFF_name"),
+        "unexpected stderr: {stderr}"
+    );
     Ok(())
 }
 
@@ -95,6 +106,24 @@ fn existing_non_utf8_starting_directory() -> std::io::Result<()> {
 
     dbg!(format!("{}", String::from_utf8_lossy(&output.stdout)));
     dbg!(format!("{}", String::from_utf8_lossy(&output.stderr)));
+
+    Ok(())
+}
+
+#[test]
+fn zero_argument() -> std::io::Result<()> {
+    let tmp = std::env::temp_dir();
+    let output = Command::new(env!("CARGO_BIN_EXE_file-explorer"))
+        .current_dir(&tmp)
+        .output()?;
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let working_dir = tmp.canonicalize()?;
+    let expected = format!("{}\n", working_dir.display());
+    assert!(output.status.success());
+    assert_eq!(output.stdout.as_slice(), expected.as_bytes());
+    assert!(output.stderr.is_empty());
+    dbg!(stdout);
 
     Ok(())
 }
